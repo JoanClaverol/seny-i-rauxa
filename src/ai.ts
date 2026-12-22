@@ -55,7 +55,9 @@ function options(g: Game, p: PlayerIdx): Option[] {
       // Si la jugada tanca la ronda, la taula es buida i el marcador no diu res: es compta a part.
       const swing = sim.round === g.round && sim.phase === 'play' ? lead(sim, p) - before : (sim.lastRound!.scores[p] - sim.lastRound!.scores[foe]) - before;
       const drawn = Math.min(deckLeft, Math.max(0, sim.players[p].hand.length - (handBefore - 1)));
-      const gain = swing + drawn * CARD_VALUE;
+      // Les cartes que fa robar al rival resten.
+      const given = sim.round === g.round ? Math.max(0, sim.players[foe].hand.length - g.players[foe].hand.length) : 0;
+      const gain = swing + (drawn - given) * CARD_VALUE;
       all.push({ move: { type: 'play', handUid: hc.uid, targetUid }, gain });
     }
   }

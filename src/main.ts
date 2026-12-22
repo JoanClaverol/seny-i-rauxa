@@ -1,7 +1,7 @@
 import './style.css';
 import { CARDS, FACTIONS, ROWS, TRAITS, type CardDef, type Faction, type Row } from './cards';
 import {
-  randomDeck, defOf, MULLIGAN, mulligan, needsTarget, newGame, pass, playCard, spawn, validTargets, viewOf, whyNotPlayable,
+  freshness, type Memory, randomDeck, defOf, MULLIGAN, mulligan, needsTarget, newGame, pass, playCard, spawn, validTargets, viewOf, whyNotPlayable,
   type BoardView, type Game, type RoundResult, type UnitView,
 } from './engine';
 import { aiMove, aiMulligan, LEVELS, type Level } from './ai';
@@ -29,11 +29,15 @@ let recorded = false;
 /** Cartes que has tingut a la mà a l'última partida: la següent procura donar-te'n d'altres. */
 let seen: string[] = load<string[]>('vistes', []);
 let seeing = new Set<string>();
+/** Memòria llarga: quan vas veure cada carta per última vegada. Les que fa temps que no surten tenen prioritat. */
+const memory: Memory = load<Memory>('memoria', { game: 0, last: {} });
+const remember = (ids: Iterable<string>) => { for (const id of ids) memory.last[id] = memory.game; store('memoria', memory); };
 /** Apunta el que hi ha ara a la mà. Es desa sobre la marxa per si es tanca l'app a mitja partida. */
 function noteSeen(): void {
   for (const h of g.players[0].hand) if (!CARDS[h.cardId].token) seeing.add(h.cardId);
   seen = [...seeing];
   store('vistes', seen);
+  remember(seen);
 }
 /** El rival d'una fase, amb el nom de la fase i el seu nivell. */
 const stageInfo = (i: number) => ({ ...rivalAt(run!, i), stage: STAGES[i].name, level: STAGES[i].level });
@@ -393,7 +397,7 @@ function menuHTML(): string {
     </section>
     <h2 class="lv-title">Partida lliure</h2>
     ${savedGame('free') ? '<button class="primary" data-action="resume">▶ Continua la partida a mitges</button>' : ''}
-    <p class="sub">Tria <b>dues faccions</b>; el rival se n’endurà dues de les altres. El mall és diferent a cada partida: 8 cartes de cada facció, 5 de convidades d’altres faccions i 3 de neutrals.</p>
+    <p class="sub">Tria <b>dues faccions</b>; el rival se n’endurà dues de les altres. El mall és diferent a cada partida: 7 cartes de cada facció, 7 de convidades d’altres faccions i 3 de neutrals.</p>
     <div class="factions">${cards}</div>
     <h2 class="lv-title">Qui vols de rival?</h2>
     <div class="levels">${(Object.keys(LEVELS) as Level[]).map((l) => `<button class="level ${l === level ? 'on' : ''}" data-level="${l}" aria-pressed="${l === level}">
@@ -462,7 +466,7 @@ function startGame(): void {
   const rest = (Object.keys(FACTIONS) as Faction[]).filter((f) => !picked.includes(f)).sort(() => Math.random() - 0.5);
   rivalFactions = rest.slice(0, 2);
   mode = 'free';
-  g = newGame(randomDeck(picked, Math.random, seen), randomDeck(rivalFactions), undefined, undefined, seen);
+  g = newGame(randomDeck(picked, Math.random, freshness(memory)), randomDeck(rivalFactions), undefined, undefined, seen);
   if (level !== 'facil') mulligan(g, 1, aiMulligan(g, 1));
   beginGame();
 }
@@ -485,6 +489,7 @@ function beginGame(): void {
   // La partida no arrenca fins que el jugador ha fet (o ha descartat) el canvi de cartes.
   mull = [];
   seeing = new Set();
+  memory.game++;
   noteSeen();
   saveGame();
   render();
@@ -500,7 +505,8 @@ function afterAction(): void {
   if (g.phase === 'over' && mode === 'tourney' && run && !recorded) {
     // El resultat s'apunta i es desa de seguida, perquè recarregar la pàgina no esborri una derrota.
     recorded = true;
-    rested = record(run, g.winner === 0 ? 'win' : g.winner === 1 ? 'loss' : 'draw');
+    rested = record(run, g.winner === 0 ? 'win' : g.winner === 1 ? 'loss' : 'draw', freshness(memory));
+    if (run.offer) remember(run.offer);
     if (isChampion(run)) {
       trophies.unshift({ date: new Date().toLocaleDateString('ca'), faction: run.faction, lives: run.lives, deck: run.deck.length });
       store('trofeus', trophies);
@@ -575,7 +581,7 @@ function onClick(ev: MouseEvent): void {
   if (lv && screen === 'menu') { level = lv; store('nivell', lv); return render(); }
   const fac = el.closest<HTMLElement>('[data-faction]');
   if (fac && screen === 'tstart') {
-    run = newRun(fac.dataset.faction as Faction, undefined, seen);
+    run = newRun(fac.dataset.faction as Faction, undefined, freshness(memory));
     saveRun();
     screen = 'ladder';
     return render();

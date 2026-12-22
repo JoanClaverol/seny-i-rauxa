@@ -7,7 +7,7 @@ export type Effect =
   | { k: 'damage'; n: number } // a una unitat enemiga triada
   | { k: 'weaken' } // una unitat enemiga triada passa a força 1
   | { k: 'destroyStrongest' } // la unitat enemiga més forta
-  | { k: 'draw'; n: number }
+  | { k: 'draw'; n: number; toRival?: boolean }
   | { k: 'summon'; card: string; n: number; toRival?: boolean }
   | { k: 'buffRow'; row: Row; n: number; others?: boolean }
   | { k: 'buffAll'; n: number }
@@ -83,24 +83,24 @@ export const TRAITS = {
 const list: CardDef[] = [
   // ───────────── POLÍTICA I PROCÉS ─────────────
   {
-    id: 'becari', name: 'Cupaire en Assemblea', faction: 'politica', type: 'unitat', forca: 1, row: 'carrer', special: 'colla', emoji: '✊',
+    id: 'becari', name: 'Cupaire en Assemblea', faction: 'politica', type: 'unitat', forca: 2, row: 'carrer', special: 'colla', emoji: '✊',
     text: '',
     flavor: 'Per decidir si ataca cal convocar assemblea. De moment, empat a 1.515.',
   },
   {
-    id: 'tertulia', name: 'Gabriel Rufiant', faction: 'politica', type: 'unitat', forca: 1, row: 'xarxes', emoji: '🎙️',
+    id: 'tertulia', name: 'Gabriel Rufiant', faction: 'politica', type: 'unitat', forca: 2, row: 'xarxes', emoji: '🎙️',
     effects: [{ k: 'damage', n: 2 }],
     text: 'Quan entra: fa 2 de mal a una unitat enemiga.',
     flavor: 'Va dir que plegava al cap de divuit mesos. D’això ja en fa uns quants divuit mesos.',
   },
   {
-    id: 'assessor', name: 'Oriol Jonqueres', faction: 'politica', type: 'unitat', forca: 6, row: 'despatx', spy: true, emoji: '🫶',
+    id: 'assessor', name: 'Oriol Jonqueres', faction: 'politica', type: 'unitat', forca: 7, row: 'despatx', spy: true, emoji: '🫶',
     effects: [{ k: 'draw', n: 2 }],
     text: 'Robes 2 cartes.',
     flavor: 'T’estima a tu, estima el rival i estima moltíssim presidir el partit.',
   },
   {
-    id: 'portaveu', name: 'Salvador Pastilla', faction: 'politica', type: 'unitat', forca: 1, row: 'despatx', emoji: '💊',
+    id: 'portaveu', name: 'Salvador Pastilla', faction: 'politica', type: 'unitat', forca: 2, row: 'despatx', emoji: '💊',
     effects: [{ k: 'weaken' }],
     text: 'Quan entra: adorm una unitat enemiga (la seva força passa a 1).',
     flavor: 'Indicat per a l’insomni: una roda de premsa seva abans d’anar a dormir. Sense recepta.',
@@ -111,7 +111,7 @@ const list: CardDef[] = [
     flavor: 'Nou anys per tornar a seure a l’escó i un matí per deixar-lo. «Necessito més carrer que escó.»',
   },
   {
-    id: 'conseller', name: 'Sílvia Ripollols', faction: 'politica', type: 'unitat', forca: 2, row: 'xarxes', emoji: '🚪',
+    id: 'conseller', name: 'Sílvia Ripollols', faction: 'politica', type: 'unitat', forca: 3, row: 'xarxes', emoji: '🚪',
     effects: [{ k: 'damage', n: 2 }],
     text: 'Quan entra: fa 2 de mal a una unitat enemiga.',
     flavor: 'Té la solució a tots els problemes del país. Casualment, sempre és la mateixa.',
@@ -124,8 +124,8 @@ const list: CardDef[] = [
   },
   {
     id: 'full_ruta', name: 'Full de Ruta', faction: 'politica', type: 'especial', emoji: '🗺️',
-    effects: [{ k: 'draw', n: 2 }],
-    text: 'Roba 2 cartes.',
+    effects: [{ k: 'draw', n: 2 }, { k: 'draw', n: 1, toRival: true }],
+    text: 'Roba 2 cartes. El rival en roba 1.',
     flavor: 'Divuit mesos. Sempre són divuit mesos.',
   },
   {
@@ -143,7 +143,7 @@ const list: CardDef[] = [
   },
   // ───────────── TURISME I GENTRIFICACIÓ ─────────────
   {
-    id: 'guiri', name: 'Guiri en Xancletes', faction: 'turisme', type: 'unitat', forca: 2, row: 'carrer', emoji: '🩴',
+    id: 'guiri', name: 'Guiri en Xancletes', faction: 'turisme', type: 'unitat', forca: 3, row: 'carrer', emoji: '🩴',
     text: '',
     flavor: 'Amb mitjons blancs. A l’agost. Vermell com una gamba de Palamós, però molt més barat.',
   },
@@ -154,7 +154,7 @@ const list: CardDef[] = [
     flavor: 'Circula per la vorera, a contradirecció i per damunt de la teva iaia.',
   },
   {
-    id: 'nomada', name: 'Nòmada Digital', faction: 'turisme', type: 'unitat', forca: 2, row: 'xarxes', spy: true, emoji: '💻',
+    id: 'nomada', name: 'Nòmada Digital', faction: 'turisme', type: 'unitat', forca: 7, row: 'xarxes', spy: true, emoji: '💻',
     effects: [{ k: 'draw', n: 2 }],
     text: 'Robes 2 cartes.',
     flavor: 'Treballa des d’un cafè d’especialitat. El flat white val 5,50 i tu ja no pots viure al barri.',
@@ -184,8 +184,8 @@ const list: CardDef[] = [
   },
   {
     id: 'pis_turistic', name: 'Pis Turístic', faction: 'turisme', type: 'especial', emoji: '🔑',
-    effects: [{ k: 'damage', n: 3 }],
-    text: 'Desnona una unitat enemiga: 3 de mal.',
+    effects: [{ k: 'damage', n: 4 }],
+    text: 'Desnona una unitat enemiga: 4 de mal.',
     flavor: 'No t’han fet fora. Simplement no t’han renovat. És diferent, diu l’advocat.',
   },
   {
@@ -196,8 +196,8 @@ const list: CardDef[] = [
   },
   {
     id: 'creuer', name: 'Creuer de 5.000 Places', faction: 'turisme', type: 'especial', emoji: '🚢',
-    effects: [{ k: 'summon', card: 'guiri', n: 4 }],
-    text: 'Invoca quatre Guiris en Xancletes.',
+    effects: [{ k: 'summon', card: 'guiri', n: 3 }],
+    text: 'Invoca tres Guiris en Xancletes.',
     flavor: 'Baixen a les nou, compren un imant i tornen a pujar a les dotze. El fum es queda.',
   },
 
@@ -243,14 +243,14 @@ const list: CardDef[] = [
   },
   {
     id: 'palanca', name: 'La Palanca', faction: 'futbol', type: 'especial', emoji: '🎰',
-    effects: [{ k: 'draw', n: 2 }, { k: 'summon', card: 'creditor', n: 1, toRival: true }],
-    text: 'Roba 2 cartes. El rival rep un Creditor Impacient (força 3).',
+    effects: [{ k: 'draw', n: 2 }, { k: 'summon', card: 'creditor', n: 2, toRival: true }],
+    text: 'Roba 2 cartes. El rival rep 2 Creditors Impacients (força 3).',
     flavor: 'Vens el futur per pagar el present. El futur, de fet, ja el vas vendre l’any passat.',
   },
   {
     id: 'var', name: 'Revisió del VAR', faction: 'futbol', type: 'especial', emoji: '📺',
-    effects: [{ k: 'damage', n: 3 }],
-    text: 'Fa 3 de mal a una unitat enemiga.',
+    effects: [{ k: 'damage', n: 4 }],
+    text: 'Fa 4 de mal a una unitat enemiga.',
     flavor: 'Després de sis minuts mirant la pantalla, decideixen el que ja havien decidit.',
   },
   {
@@ -308,13 +308,13 @@ const list: CardDef[] = [
   {
     id: 'tio', name: 'Tió de Nadal', faction: 'mitologia', type: 'especial', emoji: '🪵',
     effects: [{ k: 'draw', n: 1 }, { k: 'summon', card: 'regal', n: 1 }],
-    text: 'Roba 1 carta i invoca un Regal del Tió (força 3).',
+    text: 'Roba 1 carta i invoca un Regal del Tió (força 2).',
     flavor: 'L’alimentes, el tapes amb una manta i després l’apallisses perquè cagui regals. Tot normal.',
   },
   {
     id: 'calcotada', name: 'Calçotada Popular', faction: 'mitologia', type: 'especial', emoji: '🔥',
-    effects: [{ k: 'buffAll', n: 1 }],
-    text: 'Totes les teves unitats guanyen +1.',
+    effects: [{ k: 'buffAll', n: 2 }],
+    text: 'Totes les teves unitats guanyen +2.',
     flavor: 'Tothom amb pitet. Ningú recorda com ha tornat a casa, però la salsa era casolana.',
   },
 
@@ -389,7 +389,7 @@ const list: CardDef[] = [
     flavor: '«Aquest cop és diferent», li diu el Xavi. I aquest cop, com sempre, és exactament igual.',
   },
   {
-    id: 'cateura', name: 'Sergi Cateura', faction: 'mqmf', type: 'unitat', forca: 4, row: 'despatx', spy: true, returns: true, emoji: '🥨',
+    id: 'cateura', name: 'Sergi Cateura', faction: 'mqmf', type: 'unitat', forca: 3, row: 'despatx', spy: true, returns: true, emoji: '🥨',
     effects: [{ k: 'draw', n: 1 }],
     text: 'Robes 1 carta.',
     flavor: 'La feina el va enviar a Alemanya. Alemanya el va tornar amb el tiquet de devolució.',
@@ -423,7 +423,7 @@ const list: CardDef[] = [
     flavor: 'Electricista. Ha instal·lat milers d’endolls i encara no ha trobat on s’endolla l’espurna.',
   },
   {
-    id: 'rojas', name: 'El Rojas', faction: 'mqmf', type: 'unitat', forca: 8, row: 'xarxes', fleeting: true, emoji: '💨',
+    id: 'rojas', name: 'El Rojas', faction: 'mqmf', type: 'unitat', forca: 6, row: 'xarxes', fleeting: true, emoji: '💨',
     text: '',
     flavor: 'Últim missatge al xat: fa tres setmanes. Estat: en línia.',
   },
@@ -441,7 +441,7 @@ const list: CardDef[] = [
     flavor: 'Ha posat un aranzel del 200% a aquesta carta. Diu que la paguen els altres. La pagues tu.',
   },
   {
-    id: 'elon', name: 'Elon Fum', faction: 'mon', type: 'unitat', forca: 6, row: 'xarxes', fleeting: true, emoji: '🚀',
+    id: 'elon', name: 'Elon Fum', faction: 'mon', type: 'unitat', forca: 5, row: 'xarxes', fleeting: true, emoji: '🚀',
     text: '',
     flavor: 'L’any que ve arribem a Mart. Ho diu cada any, i cada any és l’any que ve.',
   },
@@ -474,7 +474,7 @@ const list: CardDef[] = [
     flavor: 'El llançament ha estat un èxit rotund, segons l’única televisió que hi ha.',
   },
   {
-    id: 'davos', name: 'Delegat a Davos', faction: 'mon', type: 'unitat', forca: 3, row: 'despatx', spy: true, emoji: '⛷️',
+    id: 'davos', name: 'Delegat a Davos', faction: 'mon', type: 'unitat', forca: 7, row: 'despatx', spy: true, emoji: '⛷️',
     effects: [{ k: 'draw', n: 2 }],
     text: 'Robes 2 cartes.',
     flavor: 'Ha vingut en jet privat a parlar de sostenibilitat. El canapè era de proximitat.',
@@ -500,8 +500,8 @@ const list: CardDef[] = [
   },
   {
     id: 'guia', name: 'Guia de Free Tour Horrorós', faction: 'napols', type: 'unitat', forca: 2, row: 'carrer', emoji: '☂️',
-    effects: [{ k: 'draw', n: 1 }, { k: 'summon', card: 'turista', n: 2 }],
-    text: 'Quan entra: robes 1 carta i invoca 2 Turistes amb Audioguia (força 1).',
+    effects: [{ k: 'draw', n: 1 }, { k: 'summon', card: 'turista', n: 1 }],
+    text: 'Quan entra: robes 1 carta i invoca un Turista amb Audioguia (força 1).',
     flavor: '«Això és molt antic.» Quant? «Molt.» I qui ho va fer? «Els antics.» La propina és voluntària, mínim deu euros.',
   },
   {
@@ -539,7 +539,7 @@ const list: CardDef[] = [
     flavor: 'El pizzaiolo l’ha fet plorant. Després ha trucat a la seva mare per demanar perdó.',
   },
   {
-    id: 'cafe', name: 'Caffè Sospeso', faction: 'napols', type: 'unitat', forca: 2, row: 'despatx', emoji: '☕',
+    id: 'cafe', name: 'Caffè Sospeso', faction: 'napols', type: 'unitat', forca: 1, row: 'despatx', emoji: '☕',
     effects: [{ k: 'draw', n: 1 }],
     text: 'Quan entra: robes 1 carta.',
     flavor: 'Algú te l’ha deixat pagat. És l’única cosa gratis que trobaràs en tot el viatge.',
@@ -586,7 +586,7 @@ const list: CardDef[] = [
     flavor: 'Somriu com li han explicat que somriuen els humans.',
   },
   {
-    id: 'prompt', name: 'Enginyer de Prompts', faction: 'tecno', type: 'unitat', forca: 2, row: 'xarxes', spy: true, emoji: '⌨️',
+    id: 'prompt', name: 'Enginyer de Prompts', faction: 'tecno', type: 'unitat', forca: 6, row: 'xarxes', spy: true, emoji: '⌨️',
     effects: [{ k: 'draw', n: 2 }],
     text: 'Robes 2 cartes.',
     flavor: 'La seva feina és demanar les coses si us plau a una màquina. Cobra més que tu.',
@@ -647,7 +647,7 @@ const list: CardDef[] = [
     flavor: 'Ha pujat al marcador. De moment.',
   },
   {
-    id: 'regal', name: 'Regal del Tió', faction: 'mitologia', type: 'unitat', forca: 3, row: 'despatx', token: true, emoji: '🎁',
+    id: 'regal', name: 'Regal del Tió', faction: 'mitologia', type: 'unitat', forca: 2, row: 'despatx', token: true, emoji: '🎁',
     text: '',
     flavor: 'Uns mitjons. Com cada any.',
   },

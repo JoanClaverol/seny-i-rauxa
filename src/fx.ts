@@ -289,7 +289,7 @@ export async function playEvents(o: { events: GameEvent[]; origin: DOMRect; card
         break;
       }
       case 'draw': {
-        const bar = document.querySelector(ev.by === 0 ? '.pbar.me' : '.pbar.opp');
+        const bar = document.querySelector(ev.to === 0 ? '.pbar.me' : '.pbar.opp');
         if (bar) {
           await projectile('🂠', src, rectOf(bar), 320);
           label(`🂠 +${ev.n} ${ev.n > 1 ? 'cartes' : 'carta'}`, rectOf(bar), 'good');

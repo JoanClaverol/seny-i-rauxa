@@ -3,7 +3,7 @@
 // a la final. Aquí només hi ha les regles (sense pantalla), perquè es puguin provar i simular.
 import { ALL_CARDS, CARDS, FACTIONS, type CardDef, type Faction, type Row } from './cards';
 import { aiMulligan, type Level } from './ai';
-import { addToHand, mulberry, mulligan, newGame, sample, type Game } from './engine';
+import { addToHand, mulberry, mulligan, newGame, sample, type Game, type Weight } from './engine';
 
 export interface Rival {
   id: string;
@@ -113,10 +113,10 @@ const pad = (deck: string[]) => [...deck, ...Array<string>(Math.max(0, MIN_DECK 
  * Mall inicial, diferent a cada torneig: 5 de les 7 cartes més fluixes de la facció, 4 convidades
  * fluixes d'altres faccions, 3 neutrals i 4 figurants.
  */
-export function starterDeck(f: Faction, rnd: () => number, stale: readonly string[] = []): string[] {
+export function starterDeck(f: Faction, rnd: () => number, weight?: Weight): string[] {
   const own = factionCards([f]).slice(0, 7).map((c) => c.id);
   const guests = (Object.keys(FACTIONS) as Faction[]).filter((x) => x !== f).flatMap((x) => factionCards([x]).slice(0, 4).map((c) => c.id));
-  return [...sample(own, 5, rnd, stale), ...sample(guests, 4, rnd, stale), ...sample(NEUTRALS, 3, rnd, stale), ...Array<string>(4).fill('figurant')];
+  return [...sample(own, 5, rnd, weight), ...sample(guests, 4, rnd, weight), ...sample(NEUTRALS, 3, rnd, weight), ...Array<string>(4).fill('figurant')];
 }
 
 export interface Run {
@@ -141,8 +141,8 @@ function rng(run: Run): number {
   return mulberry(run.seed)();
 }
 
-export function newRun(faction: Faction, seed: number = Math.floor(Math.random() * 2 ** 31), stale: readonly string[] = []): Run {
-  const run: Run = { v: 2, faction, deck: starterDeck(faction, mulberry(seed ^ 0x5bd1e995), stale), stage: 0, lives: START_LIVES, offer: null, rivals: [], games: 0, seed };
+export function newRun(faction: Faction, seed: number = Math.floor(Math.random() * 2 ** 31), weight?: Weight): Run {
+  const run: Run = { v: 2, faction, deck: starterDeck(faction, mulberry(seed ^ 0x5bd1e995), weight), stage: 0, lives: START_LIVES, offer: null, rivals: [], games: 0, seed };
   run.rivals = STAGES.map((s) => s.pool[Math.floor(rng(run) * s.pool.length)].id);
   return run;
 }
@@ -193,13 +193,13 @@ export function setupMatch(run: Run, stale: readonly string[] = []): Game {
  * Tres cartes a triar: com més amunt de l'escala, millors. Els Intocables no surten fins a
  * mitja escala, i una de les tres és sempre del rival que acabes de guanyar.
  */
-export function makeOffer(run: Run, beaten: Rival): string[] {
+export function makeOffer(run: Run, beaten: Rival, weight?: Weight): string[] {
   const wins = run.stage; // ja compta la victòria
-  const pool = ALL_CARDS.filter((c) => !c.token && c.faction !== 'neutral' && !run.deck.includes(c.id) && (wins >= 4 || !c.hero) && power(c) <= 6 + wins && power(c) >= 2 + wins / 2);
+  const pool = ALL_CARDS.filter((c) => !c.token && c.faction !== 'neutral' && !run.deck.includes(c.id) && (wins >= 4 || !c.hero) && (wins >= 6 || power(c) <= 6 + wins) && power(c) >= 2 + wins / 2);
   const offer: string[] = [];
   const take = (from: CardDef[]): string | undefined => {
     const left = from.filter((c) => !offer.includes(c.id));
-    return left.length ? left[Math.floor(rng(run) * left.length)].id : undefined;
+    return sample(left.map((c) => c.id), 1, () => rng(run), weight)[0];
   };
   const trophy = take(pool.filter((c) => beaten.factions.includes(c.faction as Faction)));
   if (trophy) offer.push(trophy);
@@ -216,12 +216,12 @@ export const isChampion = (run: Run) => run.stage >= STAGE_COUNT;
 export const isOut = (run: Run) => run.lives <= 0;
 
 /** Apunta el resultat d'una partida. L'empat no compta: es repeteix. Retorna true si s'ha recuperat una vida. */
-export function record(run: Run, outcome: Outcome): boolean {
+export function record(run: Run, outcome: Outcome, weight?: Weight): boolean {
   if (outcome === 'loss') run.lives--;
   if (outcome !== 'win') return false;
   const beaten = rivalAt(run, run.stage);
   run.stage++;
-  run.offer = isChampion(run) ? null : makeOffer(run, beaten);
+  run.offer = isChampion(run) ? null : makeOffer(run, beaten, weight);
   const rest = run.stage === REST_AFTER && run.lives < START_LIVES;
   if (rest) run.lives++;
   return rest;

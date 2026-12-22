@@ -58,7 +58,7 @@ type EventBody =
   | { t: 'wave'; targets: Hit[] }
   | { t: 'buff'; uids: number[]; n: number }
   | { t: 'summon'; uids: number[] }
-  | { t: 'draw'; n: number }
+  | { t: 'draw'; n: number; to: PlayerIdx }
   | { t: 'crisis'; row: Row }
   | { t: 'clear' }
   | { t: 'drain'; from: Hit; to: number | null }
@@ -109,23 +109,32 @@ export function mulberry(seed: number): () => number {
   };
 }
 
-/** Tria n elements a l'atzar; els de `stale` (vistos fa poc) tenen quatre vegades menys pes. */
-export function sample(ids: string[], n: number, rnd: () => number, stale: readonly string[] = []): string[] {
+/** Pes d'una carta a l'hora de triar-la: com més alt, més fàcil que surti. */
+export type Weight = (id: string) => number;
+
+/** Memòria llarga: a quina partida vas veure cada carta per última vegada (0 = encara cap partida). */
+export interface Memory { game: number; last: Record<string, number> }
+const NEVER = 30;
+/** Les cartes que fa més temps que no es veuen pesen molt més; una de l'última partida, gairebé gens. */
+export const freshness = (m: Memory): Weight => (id) => Math.min(NEVER, m.last[id] === undefined ? NEVER : Math.max(1, m.game - m.last[id])) ** 2;
+
+/** Tria n elements a l'atzar, sense repetir-ne cap, segons el pes de cadascun. */
+export function sample(ids: string[], n: number, rnd: () => number, weight: Weight = () => 1): string[] {
   return ids
-    .map((id) => ({ id, key: Math.pow(rnd(), stale.includes(id) ? 4 : 1) }))
+    .map((id) => ({ id, key: Math.log(rnd() || Number.MIN_VALUE) / weight(id) }))
     .sort((a, b) => b.key - a.key)
     .slice(0, n)
     .map((x) => x.id);
 }
 
 /** Composició del mall de partida lliure: no hi van totes les cartes, i n'hi ha de convidades d'altres faccions. */
-export const DECK_MIX = { perFaction: 8, guests: 5, neutrals: 3 };
-export function randomDeck(factions: Faction[], rnd: () => number = Math.random, stale: readonly string[] = []): string[] {
+export const DECK_MIX = { perFaction: 7, guests: 7, neutrals: 3 };
+export function randomDeck(factions: Faction[], rnd: () => number = Math.random, weight?: Weight): string[] {
   const of = (ok: (f: CardDef['faction']) => boolean) => ALL_CARDS.filter((c) => !c.token && ok(c.faction)).map((c) => c.id);
   return [
-    ...factions.flatMap((f) => sample(of((x) => x === f), DECK_MIX.perFaction, rnd, stale)),
-    ...sample(of((x) => x !== 'neutral' && !factions.includes(x)), DECK_MIX.guests, rnd, stale),
-    ...sample(of((x) => x === 'neutral'), DECK_MIX.neutrals, rnd, stale),
+    ...factions.flatMap((f) => sample(of((x) => x === f), DECK_MIX.perFaction, rnd, weight)),
+    ...sample(of((x) => x !== 'neutral' && !factions.includes(x)), DECK_MIX.guests, rnd, weight),
+    ...sample(of((x) => x === 'neutral'), DECK_MIX.neutrals, rnd, weight),
   ];
 }
 
@@ -305,8 +314,9 @@ function applyEffect(g: Game, e: Effect, c: Ctx): void {
     }
     case 'draw': {
       let n = 0;
-      for (let i = 0; i < e.n; i++) if (drawCard(g, p)) n++;
-      if (n) emit({ t: 'draw', n });
+      const to = e.toRival ? foe : p;
+      for (let i = 0; i < e.n; i++) if (drawCard(g, to)) n++;
+      if (n) emit({ t: 'draw', n, to });
       break;
     }
     case 'summon': {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CARDS, FACTIONS, type Faction } from '../src/cards';
-import { addToHand, buildDeck, MAX_REPEATS, mulberry, mulligan, randomDeck, newGame, pass, playCard, spawn, strength, total, unitsOf, START_HAND, type Game } from '../src/engine';
+import { addToHand, buildDeck, freshness, type Memory, MAX_REPEATS, mulberry, mulligan, randomDeck, newGame, pass, playCard, spawn, strength, total, unitsOf, START_HAND, type Game } from '../src/engine';
 import { aiMove, applyMove } from '../src/ai';
 
 const fresh = (first: 0 | 1 = 0): Game => newGame(buildDeck(['politica', 'turisme']), buildDeck(['futbol', 'mitologia']), 7, first);
@@ -63,7 +63,7 @@ describe('rondes', () => {
 describe('efectes', () => {
   it('el mal mata i els intocables no es poden triar', () => {
     const g = fresh(0);
-    const guiri = spawn(g, 1, 'guiri');
+    const guiri = spawn(g, 1, 'guiri', 2);
     const drac = spawn(g, 1, 'drac');
     expect(play(g, 0, 'tertulia', drac.uid)).toMatch(/objectiu/);
     expect(play(g, 0, 'tertulia', guiri.uid)).toBeNull();
@@ -166,7 +166,7 @@ describe('MQMF', () => {
     play(g, 0, 'rojas');
     const rojas = unitsOf(g, 0).find((u) => u.cardId === 'rojas')!;
     play(g, 1, 'var', rojas.uid); // apuntava al Rojas...
-    expect(strength(g, unitsOf(g, 0).find((u) => u.cardId === 'tugas')!)).toBe(F('tugas') - 3);
+    expect(strength(g, unitsOf(g, 0).find((u) => u.cardId === 'tugas')!)).toBe(F('tugas') - 4);
     expect(strength(g, rojas)).toBe(F('rojas'));
     const ma = g.players[0].hand.length;
     play(g, 0, 'guiri'); // en jugar una altra carta, el Rojas fa fum
@@ -256,7 +256,7 @@ describe('varietat dels malls', () => {
     let stale: string[] = [];
     let prev = '';
     for (let s = 0; s < 300; s++) {
-      const deck = randomDeck(['mqmf', 'futbol'], rnd, stale);
+      const deck = randomDeck(['mqmf', 'futbol'], rnd, (id) => (stale.includes(id) ? 0.25 : 1));
       expect(deck).toHaveLength(24);
       expect(new Set(deck).size).toBe(24);
       expect([...deck].sort().join()).not.toBe(prev);
@@ -267,6 +267,30 @@ describe('varietat dels malls', () => {
       expect([...hand, ...g.players[0].deck].sort()).toEqual([...deck].sort());
       stale = [...hand, ...g.players[0].deck.slice(0, 3)];
     }
+  });
+});
+
+describe('memòria llarga', () => {
+  it('jugant sempre amb les mateixes faccions es veuen totes les cartes en poques partides', () => {
+    const rnd = mulberry(5);
+    const memory: Memory = { game: 0, last: {} };
+    let stale: string[] = [];
+    for (let s = 0; s < 30; s++) {
+      const g = newGame(randomDeck(['mqmf', 'futbol'], rnd, freshness(memory)), buildDeck(['mon', 'tecno']), s, undefined, stale);
+      memory.game++;
+      stale = [...g.players[0].hand.map((h) => h.cardId), ...g.players[0].deck.slice(0, 3)];
+      for (const id of stale) memory.last[id] = memory.game;
+    }
+    const missing = Object.values(CARDS).filter((c) => !c.token && memory.last[c.id] === undefined);
+    expect(missing.length).toBeLessThanOrEqual(2);
+  });
+
+  it('Full de Ruta fa robar 2 cartes a qui la juga i 1 al rival', () => {
+    const g = fresh();
+    const [mine, theirs] = g.players.map((p) => p.hand.length);
+    play(g, 0, 'full_ruta');
+    expect(g.players[0].hand.length).toBe(mine + 2);
+    expect(g.players[1].hand.length).toBe(theirs + 1);
   });
 });
 
