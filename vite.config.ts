@@ -23,7 +23,13 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   // La pàgina, de la xarxa si n'hi ha (així arriben les versions noves); la resta, de la memòria.
-  if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => caches.match('./', { ignoreVary: true })));
+  if (e.request.mode === 'navigate') {
+    // Amb cobertura molt dolenta no s'espera la xarxa: als 3 segons s'obre la versió desada.
+    const saved = () => caches.match('./', { ignoreVary: true });
+    const slow = new Promise((r) => setTimeout(r, 3000)).then(saved);
+    const net = fetch(e.request);
+    e.respondWith(Promise.race([net, slow.then((r) => r || net)]).catch(() => saved().then((r) => r || Response.error())));
+  }
   else e.respondWith(caches.match(e.request, { ignoreVary: true }).then((r) => r || fetch(e.request)));
 });
 `,

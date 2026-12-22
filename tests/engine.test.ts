@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CARDS, FACTIONS, type Faction } from '../src/cards';
-import { addToHand, buildDeck, mulligan, newGame, pass, playCard, spawn, strength, total, unitsOf, START_HAND, type Game } from '../src/engine';
+import { addToHand, buildDeck, MAX_REPEATS, mulberry, mulligan, randomDeck, newGame, pass, playCard, spawn, strength, total, unitsOf, START_HAND, type Game } from '../src/engine';
 import { aiMove, applyMove } from '../src/ai';
 
 const fresh = (first: 0 | 1 = 0): Game => newGame(buildDeck(['politica', 'turisme']), buildDeck(['futbol', 'mitologia']), 7, first);
@@ -207,8 +207,8 @@ describe('torneig', () => {
   it('es comença amb un mall fluix, guanyar dona una carta a triar i tres derrotes eliminen', async () => {
     const t = await import('../src/tourney');
     const run = t.newRun('napols', 42);
-    expect(run.deck).toHaveLength(14);
-    expect(run.deck.filter((id) => id === 'figurant')).toHaveLength(3);
+    expect(run.deck).toHaveLength(16);
+    expect(run.deck.filter((id) => id === 'figurant')).toHaveLength(4);
     expect(run.deck.some((id) => CARDS[id].hero)).toBe(false);
     t.record(run, 'draw');
     expect([run.stage, run.lives]).toEqual([0, 3]);
@@ -220,8 +220,8 @@ describe('torneig', () => {
     const chosen = run.offer![0];
     t.pick(run, chosen);
     expect(run.deck).toContain(chosen);
-    expect(run.deck).toHaveLength(14);
-    expect(run.deck.filter((id) => id === 'figurant')).toHaveLength(2);
+    expect(run.deck).toHaveLength(16);
+    expect(run.deck.filter((id) => id === 'figurant')).toHaveLength(3);
     for (let i = 0; i < 3; i++) t.record(run, 'loss');
     expect(t.isOut(run)).toBe(true);
     const champ = t.newRun('mon', 7);
@@ -234,7 +234,7 @@ describe('torneig', () => {
       if (champ.offer) t.pick(champ, champ.offer[0]);
     }
     expect(t.isChampion(champ)).toBe(true);
-    expect(champ.deck.length).toBeGreaterThan(14);
+    expect(champ.deck.length).toBeGreaterThan(16);
   });
 });
 
@@ -247,5 +247,38 @@ describe('canvi de cartes inicial', () => {
     expect(g.players[0].hand).toHaveLength(10);
     expect(g.players[0].hand.filter((h) => out.includes(h.uid))).toHaveLength(1);
     expect([...g.players[0].hand.map((h) => h.cardId), ...g.players[0].deck].sort()).toEqual(before);
+  });
+});
+
+describe('varietat dels malls', () => {
+  it('el mall canvia a cada partida, sense cartes repetides, i la mà gairebé no repeteix l’anterior', () => {
+    const rnd = mulberry(1);
+    let stale: string[] = [];
+    let prev = '';
+    for (let s = 0; s < 300; s++) {
+      const deck = randomDeck(['mqmf', 'futbol'], rnd, stale);
+      expect(deck).toHaveLength(24);
+      expect(new Set(deck).size).toBe(24);
+      expect([...deck].sort().join()).not.toBe(prev);
+      prev = [...deck].sort().join();
+      const g = newGame(deck, buildDeck(['politica', 'turisme']), s, undefined, stale);
+      const hand = g.players[0].hand.map((h) => h.cardId);
+      expect(hand.filter((id) => stale.includes(id)).length).toBeLessThanOrEqual(MAX_REPEATS);
+      expect([...hand, ...g.players[0].deck].sort()).toEqual([...deck].sort());
+      stale = [...hand, ...g.players[0].deck.slice(0, 3)];
+    }
+  });
+});
+
+describe('partides que no s’encallen', () => {
+  it('dues cartes de Fum no es poden alternar per sempre', () => {
+    const g = newGame(buildDeck(['mqmf', 'mon']), buildDeck(['futbol', 'espanya']), 3, 1);
+    pass(g, 1);
+    g.players[0].hand = [];
+    const a = addToHand(g, 0, 'rojas');
+    const b = addToHand(g, 0, 'elon');
+    expect(playCard(g, 0, a.uid)).toBeNull();
+    expect(playCard(g, 0, b.uid)).toBeNull();
+    expect(g.round).toBe(2);
   });
 });

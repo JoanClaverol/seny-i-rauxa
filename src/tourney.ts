@@ -1,9 +1,9 @@
 // Mode Torneig: una escala de vuit rivals que canvia a cada torneig. Comences amb un mall fluix
 // d'una facció, cada victòria et dona a triar una carta entre tres, i tens tres vides per arribar
 // a la final. Aquí només hi ha les regles (sense pantalla), perquè es puguin provar i simular.
-import { ALL_CARDS, CARDS, type CardDef, type Faction, type Row } from './cards';
+import { ALL_CARDS, CARDS, FACTIONS, type CardDef, type Faction, type Row } from './cards';
 import { aiMulligan, type Level } from './ai';
-import { addToHand, mulligan, newGame, type Game } from './engine';
+import { addToHand, mulberry, mulligan, newGame, sample, type Game } from './engine';
 
 export interface Rival {
   id: string;
@@ -18,59 +18,59 @@ export interface Rival {
 /** Les vuit fases. A cada fase hi pot tocar qualsevol dels rivals del seu grup. */
 export const STAGES: { name: string; level: Level; strip: number; pool: Rival[] }[] = [
   {
-    name: 'Torneig de la Festa Major', level: 'facil', strip: 5, pool: [
+    name: 'Torneig de la Festa Major', level: 'facil', strip: 3, pool: [
       { id: 'guiri', name: 'Guiri Perdut', emoji: '🩴', factions: ['turisme'], taunt: 'Sorry, is this the queue for the Sagrada Família?', beaten: 'Se’n va content: es pensa que ha guanyat.' },
       { id: 'caganer', name: 'Caganer del Pessebre', emoji: '💩', factions: ['mitologia'], taunt: 'No em miris, que estic concentrat.', beaten: 'Diu que perdre també porta bona sort.' },
       { id: 'culer', name: 'Culer Patidor', emoji: '😰', factions: ['futbol'], taunt: 'Segur que perdo. Sempre perdem. Ja ho veuràs.', beaten: 'Ho sabia. Ho ha dit des del principi.' },
     ],
   },
   {
-    name: 'Lliga de Bar', level: 'facil', strip: 3, pool: [
+    name: 'Lliga de Bar', level: 'facil', strip: 2, pool: [
       { id: 'guia', name: 'Guia de Free Tour', emoji: '☂️', factions: ['napols'], taunt: 'Aquesta partida és molt antiga. Quant? Molt.', beaten: 'Et demana propina igualment.' },
       { id: 'becari', name: 'Becari d’Startup', emoji: '🧑‍💻', factions: ['tecno'], taunt: 'Jugo a canvi d’experiència i fruita els dijous.', beaten: 'Li renoven les pràctiques sis mesos més.' },
       { id: 'cupaire', name: 'Cupaire en Assemblea', emoji: '✊', factions: ['politica'], taunt: 'Abans de jugar cal votar si juguem.', beaten: 'L’assemblea ha empatat sobre si ha perdut.' },
     ],
   },
   {
-    name: 'Campionat Comarcal', level: 'normal', strip: 5, pool: [
+    name: 'Campionat Comarcal', level: 'normal', strip: 4, pool: [
       { id: 'cunyat', name: 'Cunyat de Nadal', emoji: '🦃', factions: ['espanya'], taunt: 'Això t’ho arreglo jo en dos minuts. Jo, de tu, hauria jugat una altra cosa.', beaten: 'Diu que t’ha deixat guanyar perquè és Nadal.' },
       { id: 'nonna', name: 'La Nonna', emoji: '🩴', factions: ['napols'], taunt: 'Has menjat? Seu, que et guanyo i després sopes.', beaten: 'T’ha posat un altre plat. No pots dir que no.' },
       { id: 'delegat', name: 'Delegat a Davos', emoji: '⛷️', factions: ['mon'], taunt: 'He vingut en jet privat a guanyar-te de manera sostenible.', beaten: 'Convoca una cimera per analitzar la derrota.' },
     ],
   },
   {
-    name: 'Open de Startups', level: 'normal', strip: 3, pool: [
+    name: 'Open de Startups', level: 'normal', strip: 2, pool: [
       { id: 'tecnobro', name: 'Tecnobro de Dubai', emoji: '🤖', factions: ['tecno'], taunt: 'Les cartes són el passat. Jo ja ho tinc tot tokenitzat.', beaten: 'Ha pivotat: ara diu que perdre era el pla.' },
       { id: 'onta', name: 'L’Onta', emoji: '🪙', factions: ['mqmf'], taunt: 'Baixa’t l’app i juguem. Jo hi guanyo, eh.', beaten: 'Diu que en realitat hi ha guanyat.' },
       { id: 'pisos', name: 'Amo de Pisos Turístics', emoji: '🔑', factions: ['turisme'], taunt: 'Aquesta taula ara és un apartament. Són 140 la nit.', beaten: 'Et cobra la neteja final.' },
     ],
   },
   {
-    name: 'Vuitens de final', level: 'normal', strip: 9, pool: [
+    name: 'Vuitens de final', level: 'normal', strip: 7, pool: [
       { id: 'tertulia', name: 'Tertulià de Guàrdia', emoji: '🎙️', factions: ['politica', 'futbol'], taunt: 'Jo d’això no en sé, però deixa’m que t’ho expliqui.', beaten: 'Demà dirà a la ràdio que ja ho havia avisat.' },
       { id: 'influencer', name: 'Influencer de Viatges', emoji: '🤳', factions: ['turisme', 'napols'], taunt: 'Un moment, que ho gravo. Fes veure que perds.', beaten: 'Puja un vídeo: «El que ningú t’explica de perdre».' },
       { id: 'drac', name: 'Colla de Diables', emoji: '😈', factions: ['mitologia', 'mqmf'], taunt: 'Portem pólvora i no tenim permís.', beaten: 'Se’n van a sopar. Tu no hi estàs convidat.' },
     ],
   },
   {
-    name: 'Quarts de final', level: 'normal', strip: 9, pool: [
+    name: 'Quarts de final', level: 'normal', strip: 7, pool: [
       { id: 'trampa', name: 'Donald Trampa', emoji: '🍊', factions: ['mon', 'espanya'], taunt: 'Ningú juga a cartes millor que jo. Tothom ho diu.', beaten: 'Denuncia frau i exigeix un recompte.' },
       { id: 'florenti', name: 'Florentí del Palco', emoji: '🏟️', factions: ['espanya', 'futbol'], taunt: 'Aquesta partida es juga a la meva llotja i amb el meu àrbitre.', beaten: 'Anuncia una Superlliga on només juga ell.' },
       { id: 'elon', name: 'Elon Fum', emoji: '🚀', factions: ['mon', 'tecno'], taunt: 'He comprat el torneig. Ara es diu X.', beaten: 'Promet la revenja a Mart, l’any que ve.' },
     ],
   },
   {
-    name: 'Semifinal', level: 'dificil', strip: 11, pool: [
+    name: 'Semifinal', level: 'dificil', strip: 9, pool: [
       { id: 'voltor', name: 'Fons Voltor', emoji: '🦅', factions: ['turisme', 'tecno'], taunt: 'M’agrada el teu mall. Me’l quedo i te’l llogo.', beaten: 'Ven la derrota a un altre fons i hi guanya diners.' },
       { id: 'puigdamunt', name: 'Carles Puigdamunt', emoji: '✈️', factions: ['politica', 'mon'], taunt: 'Juguem, però jo des de Waterloo.', beaten: 'Diu que tornarà. Aviat. Ho té a tocar.' },
       { id: 'canyuso', name: 'Isabel Díaz Canyuso', emoji: '🍺', factions: ['espanya', 'napols'], taunt: 'Aquí es ve a guanyar i a fer canyes. Llibertat!', beaten: 'Diu que perdre és cosa del comunisme.' },
     ],
   },
   {
-    name: 'Gran Final', level: 'dificil', strip: 8, pool: [
+    name: 'Gran Final', level: 'dificil', strip: 6, pool: [
       { id: 'colla', name: 'La Colla MQMF', emoji: '🍻', factions: ['mqmf', 'mitologia'], taunt: 'Hem quedat a les nou. Som aquí des de les onze.', beaten: 'Paguen ells la ronda. Bé, la paga el Clave.' },
       { id: 'altmant', name: 'Sam Altmant', emoji: '🧠', factions: ['tecno', 'mon'], taunt: 'He simulat aquesta partida set bilions de vegades. Necessito més finançament.', beaten: 'Anuncia que la derrota és un pas cap a la superintel·ligència.' },
-      { id: 'genial', name: 'Lamine Genial', emoji: '⚡', factions: ['futbol', 'napols'], taunt: 'Tinc disset anys i ja t’he guanyat. Encara no hem començat.', beaten: 'Et signa la carta. Demà valdrà més que el teu mall.' },
+      { id: 'genial', name: 'Lamine Genial', emoji: '⚡', factions: ['futbol', 'napols'], taunt: 'Tinc dinou anys i ja t’he guanyat. Encara no hem començat.', beaten: 'Et signa la carta. Demà valdrà més que el teu mall.' },
     ],
   },
 ];
@@ -106,22 +106,18 @@ export function power(c: CardDef): number {
   return v;
 }
 
-function mulberry(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const factionCards = (fs: Faction[]) => ALL_CARDS.filter((c) => !c.token && c.faction !== 'neutral' && fs.includes(c.faction)).sort((a, b) => power(a) - power(b));
 const pad = (deck: string[]) => [...deck, ...Array<string>(Math.max(0, MIN_DECK - deck.length)).fill('figurant')];
 
-/** Mall inicial: les 7 cartes més fluixes de la facció, les 4 neutrals i 3 figurants. */
-export const starterDeck = (f: Faction): string[] => pad([...factionCards([f]).slice(0, 7).map((c) => c.id), ...NEUTRALS]);
+/**
+ * Mall inicial, diferent a cada torneig: 5 de les 7 cartes més fluixes de la facció, 4 convidades
+ * fluixes d'altres faccions, 3 neutrals i 4 figurants.
+ */
+export function starterDeck(f: Faction, rnd: () => number, stale: readonly string[] = []): string[] {
+  const own = factionCards([f]).slice(0, 7).map((c) => c.id);
+  const guests = (Object.keys(FACTIONS) as Faction[]).filter((x) => x !== f).flatMap((x) => factionCards([x]).slice(0, 4).map((c) => c.id));
+  return [...sample(own, 5, rnd, stale), ...sample(guests, 4, rnd, stale), ...sample(NEUTRALS, 3, rnd, stale), ...Array<string>(4).fill('figurant')];
+}
 
 export interface Run {
   /** Versió del format desat: un torneig desat amb un format antic es descarta. */
@@ -145,8 +141,8 @@ function rng(run: Run): number {
   return mulberry(run.seed)();
 }
 
-export function newRun(faction: Faction, seed: number = Math.floor(Math.random() * 2 ** 31)): Run {
-  const run: Run = { v: 2, faction, deck: starterDeck(faction), stage: 0, lives: START_LIVES, offer: null, rivals: [], games: 0, seed };
+export function newRun(faction: Faction, seed: number = Math.floor(Math.random() * 2 ** 31), stale: readonly string[] = []): Run {
+  const run: Run = { v: 2, faction, deck: starterDeck(faction, mulberry(seed ^ 0x5bd1e995), stale), stage: 0, lives: START_LIVES, offer: null, rivals: [], games: 0, seed };
   run.rivals = STAGES.map((s) => s.pool[Math.floor(rng(run) * s.pool.length)].id);
   return run;
 }
@@ -177,9 +173,9 @@ export function rivalDeck(run: Run, stage: number = run.stage): string[] {
 }
 
 /** Prepara la partida que toca: barreja, aplica la condició del dia i el rival fa el seu canvi de cartes. */
-export function setupMatch(run: Run): Game {
+export function setupMatch(run: Run, stale: readonly string[] = []): Game {
   const cond = conditionOf(run);
-  const g = newGame(run.deck, rivalDeck(run), matchSeed(run));
+  const g = newGame(run.deck, rivalDeck(run), matchSeed(run), undefined, stale);
   const drop = (p: 0 | 1, n: number) => { for (let i = 0; i < n; i++) { const h = g.players[p].hand.pop(); if (h) g.players[p].deck.push(h.cardId); } };
   const extra = (p: 0 | 1) => { const id = g.players[p].deck.shift(); if (id) addToHand(g, p, id); };
   if (CRISIS_ROW[cond.id]) g.crises[CRISIS_ROW[cond.id]] = true;

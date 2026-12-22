@@ -2,6 +2,7 @@
 // El "jugador" és una IA del nivell indicat que tria sempre la carta més forta de les tres.
 // Ús: npm run tourney            (jugadors de nivell normal)
 //     npm run tourney -- dificil 16   (nivell i nombre de tornejos; el difícil és lent)
+//     npm run tourney -- normal 60 120  (el tercer número és el primer torneig: permet repartir-ho en processos)
 import { CARDS, FACTIONS, type Faction } from '../src/cards';
 import { mulligan } from '../src/engine';
 import { aiMove, aiMulligan, applyMove, type Level } from '../src/ai';
@@ -10,10 +11,11 @@ import { isChampion, isOut, newRun, pick, power, record, setupMatch, STAGES } fr
 declare const process: { argv: string[] };
 const who = (process.argv[2] ?? 'normal') as Level;
 const N = Number(process.argv[3] ?? (who === 'dificil' ? 16 : 240));
+const FROM = Number(process.argv[4] ?? 0);
 const facs = Object.keys(FACTIONS) as Faction[];
 const tries = STAGES.map(() => 0), wins = STAGES.map(() => 0);
 let champs = 0;
-for (let s = 0; s < N; s++) {
+for (let s = FROM; s < FROM + N; s++) {
   const run = newRun(facs[s % facs.length], s * 104729 + 7);
   for (let n = 0; !isChampion(run) && !isOut(run) && n < 60; n++) {
     const st = run.stage;

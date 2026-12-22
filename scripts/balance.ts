@@ -1,7 +1,7 @@
 // Simula partides IA contra IA amb totes les combinacions de faccions i mostra el % de victòries.
 // Ús: npm run balance
 import { FACTIONS, type Faction } from '../src/cards';
-import { buildDeck, newGame } from '../src/engine';
+import { mulberry, newGame, randomDeck } from '../src/engine';
 import { aiMove, applyMove } from '../src/ai';
 
 const facs = Object.keys(FACTIONS) as Faction[];
@@ -15,7 +15,8 @@ const GAMES_PER_MATCH = 8;
 for (const a of pairs) for (const b of pairs) {
   if (a.some((f) => b.includes(f))) continue;
   for (let s = 0; s < GAMES_PER_MATCH; s++) {
-    const g = newGame(buildDeck(a), buildDeck(b), s * 7919 + 13, (s % 2) as 0 | 1);
+    const rnd = mulberry(s * 7919 + total);
+    const g = newGame(randomDeck(a, rnd), randomDeck(b, rnd), s * 7919 + 13, (s % 2) as 0 | 1);
     for (let steps = 0; g.phase !== 'over' && steps < 200; steps++) applyMove(g, g.active, aiMove(g, g.active));
     total++; rounds += g.lastRound?.round ?? 0;
     if (g.winner === 'draw' || g.winner === null) draws++;

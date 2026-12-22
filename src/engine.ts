@@ -97,11 +97,58 @@ export function buildDeck(factions: Faction[]): string[] {
   return ALL_CARDS.filter((c) => !c.token && (c.faction === 'neutral' || factions.includes(c.faction))).map((c) => c.id);
 }
 
+/** Generador pseudoaleatori amb llavor. */
+export function mulberry(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Tria n elements a l'atzar; els de `stale` (vistos fa poc) tenen quatre vegades menys pes. */
+export function sample(ids: string[], n: number, rnd: () => number, stale: readonly string[] = []): string[] {
+  return ids
+    .map((id) => ({ id, key: Math.pow(rnd(), stale.includes(id) ? 4 : 1) }))
+    .sort((a, b) => b.key - a.key)
+    .slice(0, n)
+    .map((x) => x.id);
+}
+
+/** Composició del mall de partida lliure: no hi van totes les cartes, i n'hi ha de convidades d'altres faccions. */
+export const DECK_MIX = { perFaction: 8, guests: 5, neutrals: 3 };
+export function randomDeck(factions: Faction[], rnd: () => number = Math.random, stale: readonly string[] = []): string[] {
+  const of = (ok: (f: CardDef['faction']) => boolean) => ALL_CARDS.filter((c) => !c.token && ok(c.faction)).map((c) => c.id);
+  return [
+    ...factions.flatMap((f) => sample(of((x) => x === f), DECK_MIX.perFaction, rnd, stale)),
+    ...sample(of((x) => x !== 'neutral' && !factions.includes(x)), DECK_MIX.guests, rnd, stale),
+    ...sample(of((x) => x === 'neutral'), DECK_MIX.neutrals, rnd, stale),
+  ];
+}
+
+/** Com a molt, quantes cartes de la mà inicial poden repetir-se de la partida anterior (si el mall ho permet). */
+export const MAX_REPEATS = 3;
+function limitRepeats(g: Game, deck: string[], stale: readonly string[]): void {
+  const old = (id: string) => stale.includes(id);
+  let extra = deck.slice(0, START_HAND).filter(old).length - MAX_REPEATS;
+  while (extra-- > 0) {
+    const from = deck.flatMap((id, i) => (i < START_HAND && old(id) ? [i] : []));
+    const to = deck.flatMap((id, i) => (i >= START_HAND && !old(id) ? [i] : []));
+    if (!to.length) return;
+    const i = from[Math.floor(rand(g) * from.length)];
+    const j = to[Math.floor(rand(g) * to.length)];
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+}
+
 const other = (p: PlayerIdx): PlayerIdx => (p === 0 ? 1 : 0);
 const who = (p: PlayerIdx, tu: string, rival: string) => (p === 0 ? tu : rival);
 const q = (def: CardDef) => `«${def.name}»`;
 
-export function newGame(deck0: string[], deck1: string[], seed: number = Math.floor(Math.random() * 2 ** 31), first?: PlayerIdx): Game {
+export function newGame(deck0: string[], deck1: string[], seed: number = Math.floor(Math.random() * 2 ** 31), first?: PlayerIdx, stale: readonly string[] = []): Game {
   const mk = (): PlayerState => ({ deck: [], hand: [], rows: emptyRows(), discard: [], passed: false, lives: LIVES });
   const g: Game = {
     players: [mk(), mk()], active: 0, round: 1, phase: 'play', crises: noCrises(),
@@ -113,6 +160,7 @@ export function newGame(deck0: string[], deck1: string[], seed: number = Math.fl
       const j = Math.floor(rand(g) * (k + 1));
       [a[k], a[j]] = [a[j], a[k]];
     }
+    if (i === 0) limitRepeats(g, a, stale);
     g.players[i].deck = a;
   });
   g.active = first ?? (rand(g) < 0.5 ? 0 : 1);
@@ -368,8 +416,9 @@ export function playCard(g: Game, p: PlayerIdx, handUid: number, targetUid?: num
   pl.hand.splice(pl.hand.indexOf(hc), 1);
   g.events = [];
   const emit = (body: EventBody) => { if (g.record) g.events.push({ ...body, by: p, card: def.id, view: viewOf(g) }); };
-  // Fum: les unitats fugisseres de qui juga tornen a la mà.
-  for (const u of allUnits(g).filter((x) => defOf(x).fleeting && x.owner === p)) {
+  // Fum: les unitats fugisseres de qui juga tornen a la mà. Una carta de Fum no en fa fora una altra:
+  // si no, amb dues a la mà es podrien anar alternant per sempre i la ronda no s'acabaria mai.
+  for (const u of allUnits(g).filter((x) => !def.fleeting && defOf(x).fleeting && x.owner === p)) {
     const row = g.players[u.side].rows[u.row];
     row.splice(row.indexOf(u), 1);
     pl.hand.push({ uid: g.nextUid++, cardId: u.cardId });

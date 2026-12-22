@@ -24,7 +24,7 @@ export type Effect =
 export interface CardDef {
   id: string;
   name: string;
-  /** 'neutral': no és de cap facció i va a tots els malls. */
+  /** 'neutral': no és de cap facció i pot sortir a qualsevol mall. */
   faction: Faction | 'neutral';
   type: 'unitat' | 'especial';
   forca?: number;
@@ -76,7 +76,7 @@ export const TRAITS = {
   resilient: { name: 'Resistent', help: 'Es queda a taula quan s’acaba la ronda.' },
   colla: { name: 'Colla', help: 'Té +1 de força per cada altra unitat a la seva fila.' },
   returns: { name: 'Rebotat', help: 'En acabar la ronda torna a la mà de qui l’ha jugat.' },
-  fleeting: { name: 'Fum', help: 'Quan jugues una altra carta, desapareix sense dir res i torna a la teva mà.' },
+  fleeting: { name: 'Fum', help: 'Quan jugues una altra carta, desapareix sense dir res i torna a la teva mà. Una altra carta de Fum no el fa fora.' },
   magnet: { name: 'Imant', help: 'Tot el mal i els encallaments que el rival apunta a les teves unitats els rep ell.' },
 } as const;
 
@@ -609,7 +609,7 @@ const list: CardDef[] = [
     flavor: 'Hem aixecat vint milions. Ens els gastarem en un futbolí, dessuaderes i acomiadar tothom d’aquí a un any.',
   },
 
-  // ───────────── CRISIS (neutrals: van a tots els malls) ─────────────
+  // ───────────── CRISIS (neutrals: poden sortir a qualsevol mall) ─────────────
   {
     id: 'rodalies', name: 'Incidència a Rodalies', faction: 'neutral', type: 'especial', emoji: '🚆',
     effects: [{ k: 'crisis', row: 'carrer' }],

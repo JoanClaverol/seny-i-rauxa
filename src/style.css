@@ -414,7 +414,7 @@ button, .card, .unit { touch-action: manipulation; }
   .row-label { align-items: center; }
   .row-emoji { font-size: 19px; }
   .row-name { display: none; }
-  .crisis-tag { width: 20px; height: 15px; overflow: hidden; white-space: nowrap; font-size: 13px; line-height: 15px; }
+  .crisis-tag { width: 15px; height: 15px; overflow: hidden; white-space: nowrap; font-size: 13px; line-height: 15px; }
   .row.row-hint .row-label::after { content: '▶'; }
   .row-score, .row:not(:has(.unit)) .row-score { width: 32px; height: 32px; line-height: 28px; font-size: 16px; }
   .row-units { flex-wrap: nowrap; gap: 4px; padding: 0 0 0 6px; }
@@ -452,4 +452,29 @@ button, .card, .unit { touch-action: manipulation; }
 /* Mòbil ajagut: la partida està pensada per jugar-se dret. */
 @media (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
   .game::before { content: '📱 Posa el mòbil dret per jugar'; position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--ink); color: var(--paper); font: 700 22px var(--serif); }
+}
+
+.pick, .pick:hover:not(:disabled), .pick:active:not(:disabled) { box-shadow: none; }
+
+/* Mòbils baixos (iPhone SE antic, o navegador amb les barres a la vista): tot una mica més compacte. */
+@media (max-width: 720px) and (max-height: 620px) {
+  .table { gap: 4px; }
+  .table > .field { min-height: 108px; gap: 3px; }
+  .row, .row:not(:has(.unit)) { min-height: 34px; padding-top: 0; padding-bottom: 0; }
+  .row-label { flex-direction: row; gap: 0; }
+  .row-emoji { font-size: 16px; }
+  .crisis .row-emoji { display: none; }
+  .row-score, .row:not(:has(.unit)) .row-score { width: 28px; height: 28px; line-height: 24px; font-size: 14px; }
+  .unit { height: 31px; border-top-width: 4px; }
+  .unit .art { font-size: 17px; line-height: 22px; }
+  .unit .cost { top: -5px; width: 18px; height: 18px; font-size: 10.5px; }
+  .pbar { min-height: 32px; padding: 1px 8px; }
+  .pbar .total { font-size: 17px; }
+  .hint { font-size: 12.5px; line-height: 1.12; }
+  .mid button { min-height: 36px; padding: 5px 10px; }
+  .hand { row-gap: 7px; padding-bottom: 0; }
+  .card.in-hand { height: 60px; }
+  .card.in-hand .art { font-size: 18px; line-height: 20px; }
+  .card.in-hand .name { font-size: 8.5px; }
+  .card.in-hand .stats.rowbar { height: 12px; }
 }
