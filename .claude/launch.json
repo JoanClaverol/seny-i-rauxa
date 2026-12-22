@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "seny-i-rauxa", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5183", "--strictPort"], "port": 5183 },
+    { "name": "app-final", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview", "--", "--port", "5184", "--strictPort"], "port": 5184 }
+  ]
+}
